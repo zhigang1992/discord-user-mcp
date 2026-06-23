@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { DiscordClient } from "../client.js";
 import { displayName, formatDMList, formatMessage } from "../formatters.js";
-import { toolError, toolResult } from "./helpers.js";
+import { sortChannelsByRecency, toolError, toolResult } from "./helpers.js";
 
 export function registerDMTools(
   server: McpServer,
@@ -10,7 +10,7 @@ export function registerDMTools(
 ): void {
   server.tool(
     "discord_list_dms",
-    "List your recent DM conversations. Returns the other user's name and the channel ID needed to read or send messages.",
+    "List your DM conversations, most recently active first. Returns the other user's name, the channel ID needed to read or send messages, and when each conversation last had a message.",
     {
       limit: z
         .number()
@@ -18,10 +18,22 @@ export function registerDMTools(
         .max(50)
         .optional()
         .describe("Number of DM channels to return (default 20)."),
+      sort: z
+        .enum(["recent", "default"])
+        .optional()
+        .describe(
+          "Sort order. 'recent' (default) lists the most recently active conversations first; 'default' keeps Discord's native channel order.",
+        ),
     },
-    async ({ limit }) => {
+    async ({ limit, sort }) => {
       const channels = await client.getDMChannels();
-      const trimmed = channels.slice(0, limit ?? 20);
+      // Sort BEFORE slicing so the most recently active conversations survive
+      // the limit, even when there are more DM channels than `limit`.
+      const ordered =
+        (sort ?? "recent") === "recent"
+          ? sortChannelsByRecency(channels)
+          : channels;
+      const trimmed = ordered.slice(0, limit ?? 20);
       return toolResult(formatDMList(trimmed));
     },
   );
