@@ -1,6 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { DiscordClient } from "../client.js";
-import type { Message } from "../types.js";
+import type { Channel, Message } from "../types.js";
 
 export function toolResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }] };
@@ -96,4 +96,19 @@ export async function scanChannelMessages(
   }
 
   return matches.slice(0, target);
+}
+
+/**
+ * Sort channels by most-recent activity first.
+ * Uses `last_message_id` — a snowflake whose high bits encode the message
+ * timestamp — so no extra API calls are needed. Channels with no messages
+ * fall back to their own id (creation time). Returns a new array.
+ */
+export function sortChannelsByRecency(channels: Channel[]): Channel[] {
+  return [...channels].sort((a, b) => {
+    const aKey = a.last_message_id ?? a.id;
+    const bKey = b.last_message_id ?? b.id;
+    if (aKey === bKey) return 0;
+    return BigInt(aKey) > BigInt(bKey) ? -1 : 1; // descending = newest first
+  });
 }

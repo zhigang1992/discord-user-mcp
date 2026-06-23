@@ -23,6 +23,16 @@ export function formatTimestamp(iso: string): string {
   return `[${year}-${month}-${day} ${hours}:${minutes}]`;
 }
 
+const DISCORD_EPOCH = 1420070400000;
+
+// Discord snowflake IDs encode a timestamp in their high bits. Used to show
+// when a DM channel last saw activity (derived from its last_message_id).
+export function formatSnowflakeTime(id: string | null | undefined): string {
+  if (!id) return "no messages yet";
+  const ms = Number(BigInt(id) >> 22n) + DISCORD_EPOCH;
+  return formatTimestamp(new Date(ms).toISOString());
+}
+
 // ── Users ──
 
 export function displayName(user: User): string {
@@ -200,13 +210,14 @@ export function formatDMList(channels: Channel[]): string {
   if (channels.length === 0) return "No DM conversations found.";
 
   const lines = channels.map((ch, i) => {
+    const last = formatSnowflakeTime(ch.last_message_id);
     if (ch.type === ChannelType.GroupDM) {
       const names = ch.recipients?.map(displayName).join(", ") ?? "Group DM";
-      return `${i + 1}. Group: ${names} (ID: ${ch.id})`;
+      return `${i + 1}. Group: ${names} (ID: ${ch.id}) — last: ${last}`;
     }
     const recipient = ch.recipients?.[0];
     const name = recipient ? displayName(recipient) : "Unknown User";
-    return `${i + 1}. ${name} (ID: ${ch.id})`;
+    return `${i + 1}. ${name} (ID: ${ch.id}) — last: ${last}`;
   });
 
   return "Your DMs:\n" + lines.join("\n");
